@@ -46,5 +46,7 @@ python3 hex2sid.py -f sids.txt
 
 When running `nxc mssql` to enumerate server principals:
 
-```nxc mssql "$IP" -u "$USER" -p "$PASSWORD"  -q 'SELECT name, master.dbo.fn_varbintohexstr(sid) AS sidhex FROM sys.server_principals;'  | grep 'sidhex:' | cut -d':' -f2 | awk 'length($1) > 20' > hex.txt ; python3 hex2sid.py -f hex.txt```
+```
+nxc mssql "$IP" -u "$USER" -p "$PASSWORD"  -q 'SELECT name, master.dbo.fn_varbintohexstr(sid) AS sidhex FROM sys.server_principals;'  | grep 'sidhex:' | cut -d':' -f2 | awk 'length($1) > 20' > hex.txt ; python3 hex2sid.py -f hex.txt
+```
 
