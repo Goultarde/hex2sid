@@ -1,0 +1,46 @@
+[project]
+name = "hex2sid"
+version = "1.0.0"
+description = "Convertisseur de SID hexadécimal MSSQL vers format lisible (S-1-5-...) avec connexion directe MSSQL via impacket"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "impacket>=0.10.0",
+    "termcolor>=2.0.0",
+]
+
+authors = [
+    { name = "Goultarde" }
+]
+license = { text = "MIT" }
+keywords = ["mssql", "sid", "windows", "security", "pentest", "impacket"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.scripts]
+hex2sid = "hex2sid:main"
+
+[project.urls]
+Homepage = "https://github.com/Goultarde/hex2sid"
+Repository = "https://github.com/Goultarde/hex2sid"
+Issues = "https://github.com/Goultarde/hex2sid/issues"
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["hex2sid"]
+
