@@ -1,6 +1,6 @@
 [project]
 name = "hex2sid"
-version = "1.0.0"
+version = "1.1.0"
 description = "Convertisseur de SID hexadécimal MSSQL vers format lisible (S-1-5-...) avec connexion directe MSSQL via impacket"
 readme = "README.md"
 requires-python = ">=3.8"
