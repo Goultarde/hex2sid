@@ -1,0 +1,2 @@
+[console_scripts]
+hex2sid = hex2sid:main

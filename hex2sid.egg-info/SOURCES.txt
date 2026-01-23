@@ -1,0 +1,11 @@
+LICENSE
+MANIFEST.in
+README.md
+hex2sid.py
+pyproject.toml
+hex2sid.egg-info/PKG-INFO
+hex2sid.egg-info/SOURCES.txt
+hex2sid.egg-info/dependency_links.txt
+hex2sid.egg-info/entry_points.txt
+hex2sid.egg-info/requires.txt
+hex2sid.egg-info/top_level.txt
