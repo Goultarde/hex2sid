@@ -31,17 +31,17 @@ def print_warning(msg):
     print(colored(f"[!] {msg}", "yellow", attrs=["bold"]))
 
 try:
-    # Essayer différentes méthodes d'import selon la version d'impacket
+    # Try different import methods depending on impacket version
     MSSQL = None
     MSSQLConnection = None
     
-    # Méthode 1: impacket.mssql
+    # Method 1: impacket.mssql
     try:
         from impacket.mssql import MSSQL
     except (ImportError, AttributeError):
         pass
     
-    # Méthode 2: impacket.tds (Tabular Data Stream - utilisé par impacket pour MSSQL)
+    # Method 2: impacket.tds (Tabular Data Stream - used by impacket for MSSQL)
     if MSSQL is None:
         try:
             from impacket import tds
@@ -52,7 +52,7 @@ try:
         except (ImportError, AttributeError):
             pass
     
-    # Méthode 3: impacket.tdsbase
+    # Method 3: impacket.tdsbase
     if MSSQL is None and MSSQLConnection is None:
         try:
             from impacket import tdsbase
@@ -70,7 +70,7 @@ try:
     except ImportError:
         SID_AVAILABLE = False
     
-    # Méthode 4: Chercher dans tous les sous-modules
+    # Method 4: Search all sub-modules
     if MSSQL is None and MSSQLConnection is None:
         try:
             import impacket
@@ -95,7 +95,7 @@ try:
     if MSSQL is None and MSSQLConnection is None:
         raise ImportError("Unable to find MSSQL or MSSQLConnection class in impacket")
     
-    # Si on a trouvé MSSQLConnection mais pas MSSQL, utiliser MSSQLConnection
+    # If MSSQLConnection was found but not MSSQL, use MSSQLConnection
     if MSSQL is None and MSSQLConnection is not None:
         MSSQL = MSSQLConnection
     
@@ -115,7 +115,7 @@ except ImportError:
     SID_AVAILABLE = False
 
 def hex_to_sid(hex_str):
-    """Convertit une chaîne hexadécimale en SID Windows formaté."""
+    """Convert a hexadecimal string to a formatted Windows SID."""
     try:
         # Nettoyage de la chaîne
         hex_str = hex_str.strip().lower()
@@ -234,7 +234,7 @@ def fetch_sids_from_mssql(host, port, username, password, domain=None, hashes=No
         print_error("Install it with: pip install impacket")
         if 'IMPACKET_ERROR' in globals():
             print_error(f"Error details: {IMPACKET_ERROR}")
-        # Tentative de diagnostic approfondi
+        # Attempt detailed diagnostics
         try:
             import impacket
             print_info(f"impacket installed: {impacket.__file__}")
@@ -260,7 +260,7 @@ def fetch_sids_from_mssql(host, port, username, password, domain=None, hashes=No
             except Exception as e:
                 print_error(f"Error during exploration: {e}")
             
-            # Tester les modules connus
+            # Test known modules
             modules_to_test = ['mssql', 'mssqlserver', 'tds', 'tdsbase']
             for mod_name in modules_to_test:
                 try:
@@ -515,9 +515,9 @@ def main():
     
     # Options for MSSQL connection
     parser.add_argument("--mssql", metavar="HOST", help="Retrieve SIDs directly from an MSSQL server")
-    parser.add_argument("-p", "--port", type=int, default=1433, help="MSSQL server port (default: 1433)")
+    parser.add_argument("-P", "--port", type=int, default=1433, help="MSSQL server port (default: 1433)")
     parser.add_argument("-u", "--username", help="Username for MSSQL authentication")
-    parser.add_argument("-P", "--password", help="Password for MSSQL authentication")
+    parser.add_argument("-p", "--password", help="Password for MSSQL authentication")
     parser.add_argument("-d", "--domain", help="Windows domain (for Windows authentication)")
     parser.add_argument("-H", "--hashes", help="NTLM hash in LM:NT format or NT only")
     parser.add_argument("--no-windows-auth", action="store_true", help="Use SQL authentication instead of Windows")
