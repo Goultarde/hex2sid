@@ -37,7 +37,7 @@ Note: The tool requires `impacket` which will be installed automatically as a de
 ### Help Menu
 
 ```bash
-hex2sid --help
+mssql_hex2sid --help
 # ou si installé manuellement:
 python3 hex2sid.py --help
 ```
@@ -45,7 +45,7 @@ python3 hex2sid.py --help
 ### Convert a single hex SID
 
 ```bash
-hex2sid 0x010500000000000515000000b9b39f9b3fa63e5ea8d050a1290a0000
+mssql_hex2sid 0x010500000000000515000000b9b39f9b3fa63e5ea8d050a1290a0000
 # ou si installé manuellement:
 python3 hex2sid.py 0x010500000000000515000000b9b39f9b3fa63e5ea8d050a1290a0000
 ```
@@ -55,7 +55,7 @@ python3 hex2sid.py 0x010500000000000515000000b9b39f9b3fa63e5ea8d050a1290a0000
 ### Convert from a file
 
 ```bash
-hex2sid -f sids.txt
+mssql_hex2sid -f sids.txt
 # ou si installé manuellement:
 python3 hex2sid.py -f sids.txt
 ```
@@ -66,19 +66,28 @@ The tool can now connect directly to MSSQL servers using impacket, eliminating t
 
 ```bash
 # SQL Server authentication
-hex2sid --mssql 192.168.1.100 -u sa -P Password123
+mssql_hex2sid --mssql 192.168.1.100 -u sa -P Password123
+
+# RID brute force with an explicitly known domain SID
+mssql_hex2sid --mssql 192.168.1.100 -u sa -P Password123 --no-windows-auth --rid-brute --domain-sid S-1-5-21-111111111-222222222-333333333
 
 # Windows authentication with domain
-hex2sid --mssql 192.168.1.100 -u user -P pass -d DOMAIN
+mssql_hex2sid --mssql 192.168.1.100 -u user -P pass -d DOMAIN
 
 # Using NTLM hashes
-hex2sid --mssql 192.168.1.100 -u user -H aad3b435b51404eeaad3b435b51404ee:...
+mssql_hex2sid --mssql 192.168.1.100 -u user -H aad3b435b51404eeaad3b435b51404ee:...
 
 # Custom port
-hex2sid --mssql 192.168.1.100 -p 1434 -u sa -P Password123
+mssql_hex2sid --mssql 192.168.1.100 -p 1434 -u sa -P Password123
 
 # Custom SQL query
-hex2sid --mssql 192.168.1.100 -u sa -P Password123 -q "SELECT name, master.dbo.fn_varbintohexstr(sid) AS sidhex FROM sys.server_principals WHERE name LIKE '%admin%';"
+mssql_hex2sid --mssql 192.168.1.100 -u sa -P Password123 -q "SELECT name, master.dbo.fn_varbintohexstr(sid) AS sidhex FROM sys.server_principals WHERE name LIKE '%admin%';"
+
+# Full CSV output instead of usernames only
+mssql_hex2sid --mssql 192.168.1.100 -u sa -P Password123 -o sids.csv --output-format full
+
+# Formatted SIDs, one per line
+mssql_hex2sid --mssql 192.168.1.100 -u sa -P Password123 -o formatted_sids.txt --output-format formatted_sid
 ```
 
 **Output example:**
@@ -104,6 +113,6 @@ python3 hex2sid.py -f hex.txt
 
 ### New method (direct connection with impacket):
 ```bash
-hex2sid --mssql "$IP" -u "$USER" -P "$PASSWORD"
+mssql_hex2sid --mssql "$IP" -u "$USER" -P "$PASSWORD"
 ```
 

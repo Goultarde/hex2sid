@@ -3,6 +3,7 @@ import struct
 import argparse
 import sys
 import os
+import re
 
 try:
     from termcolor import colored
@@ -129,6 +130,9 @@ def hex_to_sid(hex_str):
 
         revision = data[0]
         sub_authority_count = data[1]
+        expected_length = 8 + (sub_authority_count * 4)
+        if len(data) < expected_length:
+            return "Error: invalid Windows SID length"
         # L'autorité est sur 6 octets (big-endian)
         identifier_authority = struct.unpack('>Q', b'\x00\x00' + data[2:8])[0]
         
@@ -142,6 +146,36 @@ def hex_to_sid(hex_str):
         return f"S-{revision}-{identifier_authority}-" + "-".join(map(str, sub_authorities))
     except Exception as e:
         return f"Conversion error: {str(e)}"
+
+def validate_domain_sid(domain_sid):
+    """Validate a domain SID without its final RID."""
+    if not re.fullmatch(r'S-1-5-21-(\d+)-(\d+)-(\d+)', domain_sid, re.IGNORECASE):
+        raise ValueError("domain SID must look like S-1-5-21-<id>-<id>-<id>")
+    return domain_sid
+
+def discover_domain_sid(mssql):
+    """Resolve a standard Windows principal and extract its domain SID."""
+    try:
+        result = mssql.sql_query("SELECT DEFAULT_DOMAIN() AS domain")
+        domain = result[0].get("domain") if result else None
+        if not domain or domain == "NULL":
+            return None
+
+        domain = str(domain).replace("'", "''")
+        for account in ("Administrator", "Guest", "krbtgt"):
+            query = (
+                "SELECT master.dbo.fn_varbintohexstr "
+                f"(SUSER_SID(N'{domain}\\{account}')) AS sidhex"
+            )
+            rows = mssql.sql_query(query)
+            sid_hex = rows[0].get("sidhex") if rows else None
+            if sid_hex:
+                sid = hex_to_sid(str(sid_hex))
+                if sid.startswith("S-1-5-21-"):
+                    return validate_domain_sid("-".join(sid.split("-")[:-1]))
+    except Exception:
+        return None
+    return None
 
 def rid_brute_force(mssql, domain_sid, max_rid=5000, verbose=False):
     """Perform RID brute force to find users/groups by combining domain SID with RIDs."""
@@ -227,7 +261,8 @@ def rid_brute_force(mssql, domain_sid, max_rid=5000, verbose=False):
         return []
 
 def fetch_sids_from_mssql(host, port, username, password, domain=None, hashes=None, 
-                          windows_auth=None, query=None, verbose=False, rid_brute=False, max_rid=5000):
+                          windows_auth=None, query=None, verbose=False, rid_brute=False, max_rid=5000,
+                          domain_sid=None):
     """Retrieves SIDs from an MSSQL server using impacket."""
     if not IMPACKET_AVAILABLE:
         print_error("Error: impacket library is not installed or MSSQL class not found.")
@@ -444,17 +479,21 @@ def fetch_sids_from_mssql(host, port, username, password, domain=None, hashes=No
             elif not debug_mode:
                 print_info(f"{filtered_count} result(s) filtered (system roles with SIDs too short)")
         
+        if domain_sid:
+            domain_sid = validate_domain_sid(domain_sid)
+
         # Extract domain SID (base SID without final RID)
         # Domain SIDs start with S-1-5-21- and have at least 3 RIDs after 21
-        domain_sid = None
-        for name, sid_hex, sid_formatted in sids_found:
-            if sid_formatted.startswith('S-1-5-21-'):
-                # Extract base SID (without last RID)
-                parts = sid_formatted.split('-')
-                if len(parts) >= 5:  # S-1-5-21-xxx-xxx-xxx-RID
-                    # Domain SID is S-1-5-21-xxx-xxx-xxx (without last RID)
-                    domain_sid = '-'.join(parts[:-1])
-                    break
+        if not domain_sid:
+            for name, sid_hex, sid_formatted in sids_found:
+                if sid_formatted.startswith('S-1-5-21-'):
+                    parts = sid_formatted.split('-')
+                    if len(parts) >= 5:
+                        domain_sid = '-'.join(parts[:-1])
+                        break
+
+        if rid_brute and not domain_sid:
+            domain_sid = discover_domain_sid(mssql)
         
         # Perform RID brute force if requested (before disconnecting)
         rid_entries = []
@@ -523,8 +562,10 @@ def main():
     parser.add_argument("--no-windows-auth", action="store_true", help="Use SQL authentication instead of Windows")
     parser.add_argument("-q", "--query", help="Custom SQL query (default: retrieves SIDs from sys.server_principals)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose mode (shows more details)")
-    parser.add_argument("-o", "--output", help="Output file to save SIDs (format: name,sid_hex,formatted_sid)")
+    parser.add_argument("-o", "--output", help="Output file (one username per line by default)")
+    parser.add_argument("--output-format", "--format", choices=("full", "users", "formatted_sid"), default="users", help="Output format for -o: users (default), formatted_sid, or full CSV")
     parser.add_argument("--rid-brute", type=int, metavar="MAX_RID", nargs='?', const=5000, help="Perform RID brute force up to MAX_RID (default: 5000). Requires domain SID to be found.")
+    parser.add_argument("--domain-sid", metavar="SID", help="Domain SID to use for RID brute force (for example S-1-5-21-...)")
 
     args = parser.parse_args()
 
@@ -557,7 +598,8 @@ def main():
             query=args.query,
             verbose=args.verbose,
             rid_brute=args.rid_brute is not None,
-            max_rid=max_rid
+            max_rid=max_rid,
+            domain_sid=args.domain_sid
         )
         
         if sids:
@@ -613,13 +655,18 @@ def main():
             if args.output:
                 try:
                     with open(args.output, 'w') as f:
-                        # Write header
-                        f.write("name,sid_hex,formatted_sid\n")
-                        # Write all SIDs (including domain SID)
-                        for name, sid_hex, sid_formatted in sids:
-                            # Escape commas in name if present
-                            name_escaped = name.replace(',', '\\,')
-                            f.write(f"{name_escaped},{sid_hex},{sid_formatted}\n")
+                        if args.output_format == "users":
+                            for name, _, _ in sids:
+                                if name != "DOMAIN_SID":
+                                    f.write(f"{name.rsplit(chr(92), 1)[-1]}\n")
+                        elif args.output_format == "formatted_sid":
+                            for _, _, sid_formatted in sids:
+                                f.write(f"{sid_formatted}\n")
+                        else:
+                            f.write("name,sid_hex,formatted_sid\n")
+                            for name, sid_hex, sid_formatted in sids:
+                                name_escaped = name.replace(',', '\\,')
+                                f.write(f"{name_escaped},{sid_hex},{sid_formatted}\n")
                     print_success(f"\nResults saved to: {args.output}")
                 except Exception as e:
                     print_error(f"Error writing to output file: {e}")

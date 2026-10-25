@@ -1,2 +1,2 @@
-impacket>=0.10.0
+impacket>=0.13.1
 termcolor>=2.0.0
